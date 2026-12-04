@@ -1,0 +1,56 @@
+# Collecte horaire des prix des carburants.
+# GitHub lance ce « workflow » tout seul, dans le cloud : ton ordinateur peut rester éteint.
+name: Collecte des prix
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # toutes les heures, à la 17e minute (heure UTC). On évite la minute 0, très chargée chez GitHub.
+  workflow_dispatch:        # ajoute un bouton « Run workflow » pour lancer une collecte à la main
+  pull_request:             # sur une pull request : on teste seulement, sans rien enregistrer
+
+permissions:
+  contents: write           # autorise le workflow à enregistrer (commit) les nouvelles données dans le dépôt
+
+concurrency:
+  group: collecte           # jamais deux collectes en même temps (elles se marcheraient dessus)
+  cancel-in-progress: false
+
+jobs:
+  collecte:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10     # sécurité : on coupe si ça bloque
+    steps:
+      - name: Récupérer le code du dépôt
+        uses: actions/checkout@v6
+
+      - name: Installer Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip         # garde les bibliothèques en cache : installation plus rapide
+
+      - name: Installer les bibliothèques
+        run: pip install -r requirements.txt
+
+      - name: Lancer les tests
+        run: python -m pytest -q
+
+      - name: Essai sur le vrai flux (pull request uniquement, rien n'est écrit)
+        if: github.event_name == 'pull_request'
+        run: python collecte.py --essai
+
+      - name: Collecter les prix
+        if: github.event_name != 'pull_request'
+        run: python collecte.py
+
+      - name: Enregistrer les nouvelles données dans le dépôt
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data
+          # S'il n'y a aucun changement, on s'arrête sans erreur.
+          git diff --cached --quiet && echo "Aucune donnée nouvelle." && exit 0
+          git commit -m "Collecte du $(TZ=Europe/Paris date '+%Y-%m-%d %H:%M')"
+          git pull --rebase    # au cas où le dépôt a bougé entre-temps
+          git push
