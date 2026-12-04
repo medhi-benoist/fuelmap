@@ -2,7 +2,7 @@
 
 Ce fichier raconte le projet étape par étape, en mots simples.
 Pour chaque étape : **ce qu'on a fait**, **pourquoi**, **comment ça marche** et **ce qui reste**.
-On ajoute une section à chaque nouvelle étape.
+Le journal est tenu à jour au fil du projet : une nouvelle section est ajoutée seulement quand une étape est faite.
 
 ---
 
@@ -90,10 +90,3 @@ On ne perd aucune information : pour connaître le prix à une heure donnée, on
 - À savoir : GitHub ne garantit pas l'heure exacte des tâches planifiées. Un passage peut arriver avec quelques minutes de retard, ou plus rarement être sauté. Comme la source garde la date de chaque changement, ce n'est pas grave pour nos données.
 
 ---
-
-## Prochaines étapes (d'après la fiche projet)
-
-5. Laisser tourner la collecte environ une semaine, puis explorer les données dans Google Colab.
-6. Première version Streamlit : la carte des stations et le meilleur prix, avec un filtre par carburant.
-7. Le bandeau d'alerte dans l'application et les réglages retenus dans le navigateur.
-8. Plus tard : page pétrole brut et autres pages secondaires.
