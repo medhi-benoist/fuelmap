@@ -2,7 +2,7 @@
 
 Suivi des prix des carburants en France en quasi temps réel.
 
-Projet de portfolio : une collecte automatique toutes les heures, un historique qui s'accumule, puis (bientôt) une application Streamlit avec une carte des stations les moins chères.
+Projet de portfolio : une collecte automatique toutes les heures, un historique qui s'accumule, et une application Streamlit avec une carte des stations les moins chères.
 
 ## Comment ça marche
 
@@ -44,7 +44,20 @@ duckdb.sql("""
 """).show()
 ```
 
-## Lancer en local
+## Application Streamlit
+
+La page principale ([`app/streamlit_app.py`](app/streamlit_app.py)) montre, pour le carburant choisi :
+- le meilleur prix et le top 5 des stations les moins chères, en France ou autour d'un code postal / d'une ville (rayon de 2 à 50 km) ;
+- une carte de toutes les stations, colorées du vert (pas cher) au rouge (cher).
+
+Le prix actuel d'une station est la dernière ligne connue de son historique. Les prix non mis à jour depuis plus de 30 jours sont masqués (station qui ne vend plus ce carburant, par exemple).
+
+```bash
+pip install -r app/requirements.txt
+streamlit run app/streamlit_app.py      # à lancer depuis la racine du dépôt
+```
+
+## Lancer la collecte en local
 
 ```bash
 pip install -r requirements.txt
