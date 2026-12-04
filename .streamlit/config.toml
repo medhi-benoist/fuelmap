@@ -1,0 +1,5 @@
+# Réglages de Streamlit. Ce dossier .streamlit/ doit être à la racine du dépôt,
+# car Streamlit Community Cloud lance l'application depuis la racine.
+[browser]
+# Pas de statistiques d'usage envoyées à Streamlit (aucune donnée sur les visiteurs).
+gatherUsageStats = false

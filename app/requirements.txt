@@ -1,0 +1,9 @@
+# Bibliothèques de l'application Streamlit (versions figées pour la reproductibilité).
+# Streamlit Community Cloud lit d'abord ce fichier, car il est à côté de streamlit_app.py.
+# La collecte (GitHub Actions) garde son propre requirements.txt à la racine : elle n'installe pas Streamlit.
+streamlit==1.68.0
+pydeck==0.9.3
+pandas==3.1.2
+pyarrow==26.0.1
+duckdb==2.0.1
+numpy
