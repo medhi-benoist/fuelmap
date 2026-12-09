@@ -12,7 +12,8 @@ Projet de portfolio : une collecte automatique toutes les heures, un historique 
 
 ```
 data/
-├── stations.parquet                 # une ligne par station : adresse, coordonnées, horaires, services
+├── stations.parquet                 # une ligne par station : adresse, coordonnées, horaires, services (mis à jour une fois par jour)
+├── stations_maj.txt                 # date de la dernière mise à jour des stations
 └── prix/
     └── 2026/
         └── 12/
