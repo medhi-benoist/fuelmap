@@ -8,7 +8,9 @@ import pytest
 
 # On rend le dossier app/ importable, comme le fait streamlit_app.py.
 sys.path.append(str(Path(__file__).resolve().parent.parent / "app"))
-from donnees import couleurs_prix, distance_km, garder_prix_recents, lire_prix_actuels, texte_anciennete  # noqa: E402
+from donnees import (  # noqa: E402
+    couleurs_prix, distance_km, garder_prix_recents, lire_prix_actuels, litres_detour, texte_anciennete, vrai_cout,
+)
 
 PARIS = "Europe/Paris"
 
@@ -59,3 +61,23 @@ def test_texte_anciennete():
     assert texte_anciennete(maintenant - pd.Timedelta(minutes=20), maintenant) == "il y a 20 min"
     assert texte_anciennete(maintenant - pd.Timedelta(hours=5), maintenant) == "il y a 5 h"
     assert texte_anciennete(maintenant - pd.Timedelta(days=3), maintenant) == "il y a 3 j"
+
+
+def test_litres_detour_aller_retour():
+    # 10 km de distance = 20 km aller-retour ; à 5 L/100 km, cela fait 1 litre.
+    assert litres_detour(10, 5) == pytest.approx(1.0)
+
+
+def test_vrai_cout_exemple_tinteniac_combourg():
+    """L'exemple de Medhi : Combourg est moins cher au litre, mais le détour de 12 km le rend perdant."""
+    tinteniac = vrai_cout(1.999, 0, litres_plein=40, conso_l_100km=6.5)     # station sur place
+    combourg = vrai_cout(1.939, 12, litres_plein=40, conso_l_100km=6.5)     # 12 km plus loin
+    assert tinteniac == pytest.approx(79.96)
+    assert combourg == pytest.approx(1.939 * (40 + 1.56))                   # 24 km × 6,5 L/100 = 1,56 L
+    assert combourg > tinteniac                                             # le détour ne vaut pas le coup
+
+
+def test_vrai_cout_sur_des_colonnes():
+    # Même calcul sur plusieurs stations d'un coup : la moins chère au litre n'est pas forcément la gagnante.
+    couts = vrai_cout(pd.Series([1.90, 1.95]), pd.Series([20.0, 1.0]), litres_plein=30, conso_l_100km=7)
+    assert couts.idxmin() == 1

@@ -47,7 +47,7 @@ duckdb.sql("""
 ## Application Streamlit
 
 La page principale ([`app/streamlit_app.py`](app/streamlit_app.py)) montre, pour le carburant choisi :
-- le meilleur prix et le top 5 des stations les moins chères, en France ou autour d'un code postal / d'une ville (rayon de 2 à 50 km) ;
+- le top 5 des stations : sur toute la France, classées par prix au litre ; autour d'un code postal / d'une ville (rayon de 2 à 50 km), classées par **vrai coût** : prix × (litres du plein + litres brûlés pour l'aller-retour), avec des hypothèses réglables (40 L, 6,5 L/100 km par défaut). La station la plus proche est toujours affichée pour comparer ;
 - une carte de toutes les stations, colorées du vert (pas cher) au rouge (cher).
 
 Le prix actuel d'une station est la dernière ligne connue de son historique. Les prix non mis à jour depuis plus de 30 jours sont masqués (station qui ne vend plus ce carburant, par exemple).

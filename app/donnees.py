@@ -35,6 +35,10 @@ NOMS_CARBURANTS = {
 # dans le top 5 alors qu'il n'existe plus.
 AGE_MAX_JOURS = 30
 
+# Hypothèses par défaut du « vrai coût » (modifiables dans l'application).
+LITRES_PLEIN_DEFAUT = 40        # un plein « moyen » : réservoir pas complètement vide
+CONSO_DEFAUT = 6.5              # consommation en litres pour 100 km, ordre de grandeur d'une voiture récente
+
 
 def lire_prix_actuels(dossier: Path = DOSSIER_DATA) -> pd.DataFrame:
     """Renvoie le prix en vigueur de chaque couple (station, carburant), avec les infos de la station."""
@@ -125,3 +129,25 @@ def texte_anciennete(maj: pd.Timestamp, maintenant: pd.Timestamp) -> str:
     if secondes < 86400:                                     # moins d'un jour
         return f"il y a {int(secondes // 3600)} h"
     return f"il y a {int(secondes // 86400)} j"
+
+
+def litres_detour(distance_km, conso_l_100km: float):
+    """Litres brûlés pour faire l'aller-retour jusqu'à la station.
+
+    On part du lieu choisi, on va à la station, puis on revient : la distance
+    parcourue est donc 2 × distance. La consommation est donnée en litres pour 100 km.
+    """
+    return 2 * distance_km * conso_l_100km / 100
+
+
+def vrai_cout(prix, distance_km, litres_plein: float, conso_l_100km: float):
+    """Coût total d'un plein dans une station, détour compris (en euros).
+
+    vrai coût = prix au litre × (litres du plein + litres brûlés pour le détour)
+
+    On paie le carburant du détour au prix de la station visitée : c'est une
+    simplification honnête (le carburant brûlé à l'aller vient du réservoir, et
+    on le remplace en faisant le plein là-bas).
+    Fonctionne avec des nombres seuls ou avec des colonnes entières.
+    """
+    return prix * (litres_plein + litres_detour(distance_km, conso_l_100km))
