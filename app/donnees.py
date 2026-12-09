@@ -151,3 +151,46 @@ def vrai_cout(prix, distance_km, litres_plein: float, conso_l_100km: float):
     Fonctionne avec des nombres seuls ou avec des colonnes entières.
     """
     return prix * (litres_plein + litres_detour(distance_km, conso_l_100km))
+
+
+def chercher_lieu_local(texte: str, lieux: pd.DataFrame) -> pd.DataFrame:
+    """Plan B si le service d'adresses ne répond pas : cherche le texte parmi les villes qui ont une station.
+
+    La comparaison ignore les majuscules, les accents et les tirets (« saint thual » trouve « SAINT-THUAL »).
+    """
+    def simplifier(s: pd.Series) -> pd.Series:
+        return (s.str.normalize("NFKD")                            # sépare chaque lettre de son accent…
+                 .str.encode("ascii", "ignore").str.decode("ascii")  # …puis supprime les accents
+                 .str.lower().str.replace("-", " "))
+    cherche = simplifier(pd.Series([texte])).iloc[0].strip()
+    trouve = simplifier(lieux["libelle"]).str.contains(cherche, regex=False)
+    return lieux[trouve].head(5)
+
+
+def phrase_conseil(meilleure: pd.Series, plus_proche: pd.Series, litres_plein: float, carburant: str) -> str:
+    """Rédige une phrase qui dit où aller faire le plein, en texte Markdown.
+
+    meilleure et plus_proche sont deux lignes du tableau des prix (avec vrai_cout et distance_km).
+    """
+    def nom(station: pd.Series) -> str:                          # ex. "Rue du Papegault, Tinteniac"
+        return f"{station['adresse'].title()}, {station['ville'].title()}"
+
+    if meilleure["station_id"] == plus_proche["station_id"]:
+        # Cas 1 : la station la plus proche est aussi la plus rentable.
+        return (
+            f"👉 **Va à la station la plus proche** : {nom(plus_proche)} "
+            f"({plus_proche['distance_km']:.1f} km), {carburant} à {plus_proche['prix']:.3f} €/L. "
+            f"Avec un plein de {litres_plein} L, aucune station plus loin ne vaut le détour."
+        )
+
+    # Cas 2 : une station plus loin revient moins cher, détour compris.
+    economie = plus_proche["vrai_cout"] - meilleure["vrai_cout"]
+    phrase = (
+        f"👉 **Le meilleur choix : {nom(meilleure)}** ({meilleure['distance_km']:.1f} km), "
+        f"{carburant} à {meilleure['prix']:.3f} €/L. Plein de {litres_plein} L, détour compris : "
+        f"**{meilleure['vrai_cout']:.2f} €**, soit {economie:.2f} € de moins qu'à la plus proche "
+        f"({nom(plus_proche)}, {plus_proche['distance_km']:.1f} km)."
+    )
+    if economie < 1:                                             # moins d'un euro : on le dit franchement
+        phrase += " L'écart est faible : la plus proche reste un bon choix."
+    return phrase

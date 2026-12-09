@@ -6,7 +6,8 @@ Lancer en local, depuis la racine du dépôt :
     streamlit run app/streamlit_app.py
 
 Contenu de la page (volontairement simple) :
-  1. un filtre carburant (liste déroulante) et un choix de lieu + rayon ;
+  1. un filtre carburant (liste déroulante), une adresse ou une commune, et un rayon ;
+     puis une phrase de conseil qui dit où aller faire le plein ;
   2. le top 5 des stations : classées par « vrai coût » (plein + détour) autour d'un lieu,
      ou par prix au litre sur toute la France ;
   3. une carte des stations, points colorés du vert (pas cher) au rouge (cher).
@@ -23,16 +24,19 @@ import streamlit as st
 # Streamlit lance ce fichier depuis la racine du dépôt : on ajoute le dossier app/
 # à la liste des dossiers où Python cherche les modules, pour pouvoir importer donnees.py.
 sys.path.append(str(Path(__file__).resolve().parent))
+from adresses import chercher_adresses  # noqa: E402
 from donnees import (  # noqa: E402  (import placé après la ligne ci-dessus, c'est voulu)
     AGE_MAX_JOURS,
     CONSO_DEFAUT,
     FUSEAU,
     LITRES_PLEIN_DEFAUT,
     NOMS_CARBURANTS,
+    chercher_lieu_local,
     couleurs_prix,
     distance_km,
     garder_prix_recents,
     lire_prix_actuels,
+    phrase_conseil,
     texte_anciennete,
     vrai_cout,
 )
@@ -54,6 +58,13 @@ def charger_donnees() -> pd.DataFrame:
     return lire_prix_actuels()
 
 
+# Même idée pour les adresses : un texte déjà cherché n'est pas redemandé au service
+# pendant 24 h (ttl en secondes). Moins d'attente, et moins d'appels au service public.
+@st.cache_data(ttl=86400, show_spinner="Recherche de l'adresse…")
+def chercher_adresses_en_cache(texte: str) -> pd.DataFrame:
+    return chercher_adresses(texte)
+
+
 tous_les_prix = charger_donnees()
 maintenant = pd.Timestamp.now(tz=FUSEAU)                     # heure actuelle à Paris
 
@@ -69,25 +80,45 @@ with col_carburant:
         format_func=lambda c: NOMS_CARBURANTS[c],            # texte affiché : "Gazole", "SP95"…
     )
 
-# Liste des lieux possibles : une entrée par couple (code postal, ville) qui a une station.
-# On calcule le centre de chaque lieu comme la moyenne des coordonnées de ses stations.
-lieux = (
+# Plan B : la liste des villes qui ont une station (comme dans la v1). Elle ne sert que si
+# le service d'adresses ne répond pas. Centre d'une ville = moyenne des coordonnées de ses stations.
+lieux_locaux = (
     tous_les_prix.drop_duplicates("station_id")
     .groupby(["cp", "ville"], as_index=False)[["latitude", "longitude"]]
     .mean()
-    .sort_values(["cp", "ville"])
 )
-lieux["libelle"] = lieux["cp"] + " " + lieux["ville"].str.title()   # ex. "69001 Lyon"
+lieux_locaux["libelle"] = lieux_locaux["cp"] + " " + lieux_locaux["ville"].str.title()   # ex. "69001 Lyon"
 
 with col_lieu:
-    # index=None : aucun lieu choisi au départ, on montre toute la France.
-    # La liste est « tapable » : on écrit le code postal ou la ville pour filtrer.
-    lieu = st.selectbox(
+    # Champ de texte libre : une commune (« Saint-Thual ») ou une adresse complète.
+    # Le texte est envoyé quand on appuie sur Entrée ou qu'on quitte le champ.
+    texte_lieu = st.text_input(
         "Autour de",
-        options=lieux["libelle"].tolist(),
-        index=None,
-        placeholder="Toute la France (tape un code postal ou une ville)",
-    )
+        placeholder="Adresse ou commune, ex. « Saint-Thual » ou « 2 rue de Rennes, Tinténiac »",
+    ).strip()
+
+# On cherche le texte tapé et on propose les résultats dans une liste.
+centre = None                                                # point de départ (None = toute la France)
+lieu = None                                                  # nom lisible du point de départ
+if texte_lieu:
+    try:
+        resultats = chercher_adresses_en_cache(texte_lieu)
+    except Exception:                                        # service injoignable, trop lent, en panne…
+        st.warning("Le service d'adresses ne répond pas : recherche limitée aux villes qui ont une station.")
+        resultats = chercher_lieu_local(texte_lieu, lieux_locaux).assign(type="ville")
+
+    if resultats.empty:
+        st.warning(f"Aucun lieu trouvé pour « {texte_lieu} ». Vérifie l'orthographe ou ajoute le code postal.")
+    else:
+        # Le service peut hésiter (plusieurs « Saint-Thual », une rue au même nom…) :
+        # on montre ses 5 meilleures propositions, la plus probable en premier.
+        choix = st.selectbox(
+            "Lieu trouvé (le plus probable en premier)",
+            options=resultats.index,
+            format_func=lambda i: f"{resultats.loc[i, 'libelle']} ({resultats.loc[i, 'type']})",
+        )
+        centre = resultats.loc[choix]
+        lieu = centre["libelle"]
 
 with col_rayon:
     rayon = st.slider("Rayon (km)", min_value=2, max_value=50, value=10, disabled=lieu is None)
@@ -101,8 +132,7 @@ prix = garder_prix_recents(prix, maintenant).copy()
 nb_perimes = nb_avant_filtre - len(prix)                     # combien on a écarté
 
 if lieu is not None:
-    centre = lieux.loc[lieux["libelle"] == lieu].iloc[0]     # la ligne du lieu choisi
-    # Distance de chaque station au centre du lieu, calculée en une fois pour toutes.
+    # Distance de chaque station au lieu choisi, calculée en une fois pour toutes.
     prix["distance_km"] = distance_km(centre["latitude"], centre["longitude"], prix["latitude"], prix["longitude"])
     prix = prix[prix["distance_km"] <= rayon]                # on garde celles dans le rayon
     # Niveau de zoom : plus le rayon est grand, plus on dézoome (échelle logarithmique).
@@ -152,6 +182,14 @@ if lieu is not None:
 else:
     plus_proche = None
     top5 = prix.sort_values("prix").head(5)                  # toute la France : prix au litre seul
+
+
+# --- Phrase de conseil (sous les champs, au-dessus du reste : c'est la réponse à la question) ---
+if lieu is not None:
+    meilleure = top5.iloc[0]                                 # 1re ligne du classement par vrai coût
+    st.success(phrase_conseil(meilleure, plus_proche, litres_plein, NOMS_CARBURANTS[carburant]))
+else:
+    st.info("👉 Indique une adresse ou une commune pour savoir où faire le plein au meilleur prix, détour compris.")
 
 
 # --- Chiffres clés -------------------------------------------------------------------------
@@ -279,10 +317,11 @@ infobulle = {
     "html": "<b>{prix_txt}</b><br/>{cout_txt}{adresse}<br/>{ville_txt}<br/><i>mis à jour {age_txt}</i>",
     "style": {"fontSize": "13px"},
 }
-# map_style=None : Streamlit choisit un fond de carte (Carto) clair ou sombre selon le thème.
+# Fond de carte « Voyager » de Carto : clair, avec les noms des rues et des villes.
+# Gratuit et sans clé (c'est le même fournisseur que le fond par défaut de Streamlit).
 st.pydeck_chart(
     pdk.Deck(layers=couches, initial_view_state=vue,
-             tooltip=infobulle, map_style=None),
+             tooltip=infobulle, map_style=pdk.map_styles.CARTO_ROAD),
     height=520,
 )
 st.caption(("🟢 vrai coût bas → 🔴 vrai coût élevé" if lieu is not None else "🟢 pas cher → 🔴 cher")
@@ -298,6 +337,11 @@ st.caption(
     f"Dernière collecte : {derniere_collecte:%d/%m/%Y à %H:%M} (heure de Paris). "
     f"{nb_perimes} prix non mis à jour depuis plus de {AGE_MAX_JOURS} jours sont masqués. "
     "Distances à vol d'oiseau."
+)
+st.caption(
+    "Adresses : service de géocodage de la Géoplateforme (IGN, Base Adresse Nationale). "
+    "Le texte tapé est envoyé à ce service public pour trouver le lieu ; FuelMap n'enregistre rien. "
+    "Fond de carte © [CARTO](https://carto.com/attributions), © [OpenStreetMap](https://www.openstreetmap.org/copyright)."
 )
 st.caption(
     "Source : Ministère de l'Économie, [prix-carburants.gouv.fr](https://www.prix-carburants.gouv.fr/rubrique/opendata/), "

@@ -9,7 +9,7 @@ import pytest
 # On rend le dossier app/ importable, comme le fait streamlit_app.py.
 sys.path.append(str(Path(__file__).resolve().parent.parent / "app"))
 from donnees import (  # noqa: E402
-    couleurs_prix, distance_km, garder_prix_recents, lire_prix_actuels, litres_detour, texte_anciennete, vrai_cout,
+    chercher_lieu_local, couleurs_prix, distance_km, garder_prix_recents, lire_prix_actuels, litres_detour, phrase_conseil, texte_anciennete, vrai_cout,
 )
 
 PARIS = "Europe/Paris"
@@ -81,3 +81,30 @@ def test_vrai_cout_sur_des_colonnes():
     # Même calcul sur plusieurs stations d'un coup : la moins chère au litre n'est pas forcément la gagnante.
     couts = vrai_cout(pd.Series([1.90, 1.95]), pd.Series([20.0, 1.0]), litres_plein=30, conso_l_100km=7)
     assert couts.idxmin() == 1
+
+
+def test_chercher_lieu_local_sans_accents_ni_tirets():
+    lieux = pd.DataFrame({"libelle": ["35190 Tinteniac", "35190 Saint-Thual", "35270 Combourg"]})
+    assert chercher_lieu_local("saint thual", lieux)["libelle"].tolist() == ["35190 Saint-Thual"]
+    assert chercher_lieu_local("Tinténiac", lieux)["libelle"].tolist() == ["35190 Tinteniac"]
+
+
+def _station(station_id, prix, distance, cout, adresse, ville):
+    return pd.Series({"station_id": station_id, "prix": prix, "distance_km": distance,
+                      "vrai_cout": cout, "adresse": adresse, "ville": ville})
+
+
+def test_phrase_conseil_quand_la_plus_proche_gagne():
+    proche = _station(1, 1.969, 0.4, 78.76, "RUE DU PAPEGAULT", "TINTENIAC")
+    phrase = phrase_conseil(proche, proche, 40, "Gazole")
+    assert "la plus proche" in phrase and "Rue Du Papegault" in phrase
+    assert "aucune station plus loin" in phrase
+
+
+def test_phrase_conseil_quand_une_autre_station_gagne():
+    proche = _station(1, 2.05, 1.0, 82.26, "RUE A", "VILLE A")
+    loin = _station(2, 1.95, 5.0, 78.63, "RUE B", "VILLE B")
+    phrase = phrase_conseil(loin, proche, 40, "Gazole")
+    assert "Rue B, Ville B" in phrase and "78.63 €" in phrase
+    assert "3.63 € de moins" in phrase                      # 82,26 − 78,63
+    assert "écart est faible" not in phrase                  # plus d'un euro : pas de réserve
