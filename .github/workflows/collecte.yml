@@ -4,7 +4,7 @@ name: Collecte des prix
 
 on:
   schedule:
-    - cron: "17 * * * *"   # toutes les heures, à la 17e minute (heure UTC). On évite la minute 0, très chargée chez GitHub.
+    - cron: "23 * * * *"   # toutes les heures, à la 23e minute (heure UTC). On évite la minute 0, très chargée chez GitHub.
   workflow_dispatch:        # ajoute un bouton « Run workflow » pour lancer une collecte à la main
   pull_request:             # sur une pull request : on teste seulement, sans rien enregistrer
 
