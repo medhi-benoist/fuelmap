@@ -1,0 +1,5 @@
+Période : 2026-12-05 -> 2026-12-08 (4 jours), 49 615 changements de prix, 6 690 stations.
+Lot de 00 h 01 pile : 28.2 % des changements, venant de 1 108 stations.
+Heures pile 00:00:00 ou 01:00:00 (date sans heure ?) : 0.34 %.
+Hors lot de minuit : 60 % des changements entre 5 h et midi, 13.7 % entre 1 h et 5 h.
+Minutes les plus fréquentes : 00:01 (13 974), 01:17 (1 669), 01:16 (1 355), 01:18 (969), 07:31 (936)
