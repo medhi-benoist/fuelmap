@@ -52,7 +52,21 @@ def test_on_ne_garde_que_les_changements(tmp_path):
     assert len(pd.read_parquet(chemin)) == 20
 
 
-def test_stations_reecrites_seulement_si_changement(tmp_path):
+def test_stations_mises_a_jour_une_fois_par_jour(tmp_path):
     stations, _ = collecte.lire_xml(EXEMPLE.read_bytes())
-    assert collecte.ecrire_stations(stations, tmp_path) is True    # 1re fois : fichier créé
-    assert collecte.ecrire_stations(stations, tmp_path) is False   # identique : pas réécrit
+    matin = pd.Timestamp("2026-12-09 07:23", tz="Europe/Paris")
+    assert collecte.ecrire_stations(stations, matin, tmp_path) is True     # 1re fois : fichier créé
+
+    # Plus tard le même jour, une fiche change : on ne réécrit pas (une fois par jour suffit).
+    modifiees = stations.copy()
+    modifiees.loc[0, "horaires"] = "Lundi fermé"
+    midi = matin + pd.Timedelta(hours=5)
+    assert collecte.ecrire_stations(modifiees, midi, tmp_path) is False
+
+    # Le lendemain, la fiche modifiée est bien enregistrée.
+    lendemain = matin + pd.Timedelta(days=1)
+    assert collecte.ecrire_stations(modifiees, lendemain, tmp_path) is True
+    assert pd.read_parquet(tmp_path / "stations.parquet")["horaires"].eq("Lundi fermé").any()
+
+    # Si rien n'a changé, même un nouveau jour, on ne réécrit pas.
+    assert collecte.ecrire_stations(modifiees, lendemain + pd.Timedelta(days=1), tmp_path) is False
