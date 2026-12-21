@@ -7,3 +7,4 @@ pandas==3.1.2
 pyarrow==26.0.1
 duckdb==2.0.1
 numpy
+requests==2.34.2
