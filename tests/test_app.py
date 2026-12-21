@@ -68,13 +68,13 @@ def test_litres_detour_aller_retour():
     assert litres_detour(10, 5) == pytest.approx(1.0)
 
 
-def test_vrai_cout_exemple_tinteniac_combourg():
-    """L'exemple de Medhi : Combourg est moins cher au litre, mais le détour de 12 km le rend perdant."""
-    tinteniac = vrai_cout(1.999, 0, litres_plein=40, conso_l_100km=6.5)     # station sur place
-    combourg = vrai_cout(1.939, 12, litres_plein=40, conso_l_100km=6.5)     # 12 km plus loin
-    assert tinteniac == pytest.approx(79.96)
-    assert combourg == pytest.approx(1.939 * (40 + 1.56))                   # 24 km × 6,5 L/100 = 1,56 L
-    assert combourg > tinteniac                                             # le détour ne vaut pas le coup
+def test_vrai_cout_detour_perdant():
+    """Une station 6 centimes moins chère mais 12 km plus loin : le détour la rend perdante."""
+    sur_place = vrai_cout(1.999, 0, litres_plein=40, conso_l_100km=6.5)     # station sur place
+    plus_loin = vrai_cout(1.939, 12, litres_plein=40, conso_l_100km=6.5)    # 12 km plus loin
+    assert sur_place == pytest.approx(79.96)
+    assert plus_loin == pytest.approx(1.939 * (40 + 1.56))                  # 24 km × 6,5 L/100 = 1,56 L
+    assert plus_loin > sur_place                                            # le détour ne vaut pas le coup
 
 
 def test_vrai_cout_sur_des_colonnes():
@@ -84,9 +84,9 @@ def test_vrai_cout_sur_des_colonnes():
 
 
 def test_chercher_lieu_local_sans_accents_ni_tirets():
-    lieux = pd.DataFrame({"libelle": ["35190 Tinteniac", "35190 Saint-Thual", "35270 Combourg"]})
-    assert chercher_lieu_local("saint thual", lieux)["libelle"].tolist() == ["35190 Saint-Thual"]
-    assert chercher_lieu_local("Tinténiac", lieux)["libelle"].tolist() == ["35190 Tinteniac"]
+    lieux = pd.DataFrame({"libelle": ["35000 Rennes", "35510 Cesson-Sevigne", "35135 Chantepie"]})
+    assert chercher_lieu_local("cesson sévigné", lieux)["libelle"].tolist() == ["35510 Cesson-Sevigne"]
+    assert chercher_lieu_local("RENNES", lieux)["libelle"].tolist() == ["35000 Rennes"]
 
 
 def _station(station_id, prix, distance, cout, adresse, ville):
@@ -95,9 +95,9 @@ def _station(station_id, prix, distance, cout, adresse, ville):
 
 
 def test_phrase_conseil_quand_la_plus_proche_gagne():
-    proche = _station(1, 1.969, 0.4, 78.76, "RUE DU PAPEGAULT", "TINTENIAC")
+    proche = _station(1, 1.969, 0.4, 78.76, "RUE DU BIGNON", "CHANTEPIE")
     phrase = phrase_conseil(proche, proche, 40, "Gazole")
-    assert "la plus proche" in phrase and "Rue Du Papegault" in phrase
+    assert "la plus proche" in phrase and "Rue Du Bignon, Chantepie" in phrase
     assert "aucune station plus loin" in phrase
 
 

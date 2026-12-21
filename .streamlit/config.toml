@@ -5,7 +5,7 @@
 gatherUsageStats = false
 
 [theme]
-# Interface de l'application en thème sombre (choix de Medhi, 21/12/2026).
+# Interface de l'application en thème sombre.
 # La carte, elle, garde son fond clair « Voyager » (réglé dans app/streamlit_app.py).
 # Chaque visiteur peut encore changer de thème dans le menu ⋮ > Settings.
 base = "dark"

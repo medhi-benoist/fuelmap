@@ -156,7 +156,7 @@ def vrai_cout(prix, distance_km, litres_plein: float, conso_l_100km: float):
 def chercher_lieu_local(texte: str, lieux: pd.DataFrame) -> pd.DataFrame:
     """Plan B si le service d'adresses ne répond pas : cherche le texte parmi les villes qui ont une station.
 
-    La comparaison ignore les majuscules, les accents et les tirets (« saint thual » trouve « SAINT-THUAL »).
+    La comparaison ignore les majuscules, les accents et les tirets (« cesson sevigne » trouve « CESSON-SÉVIGNÉ »).
     """
     def simplifier(s: pd.Series) -> pd.Series:
         return (s.str.normalize("NFKD")                            # sépare chaque lettre de son accent…
@@ -172,7 +172,7 @@ def phrase_conseil(meilleure: pd.Series, plus_proche: pd.Series, litres_plein: f
 
     meilleure et plus_proche sont deux lignes du tableau des prix (avec vrai_cout et distance_km).
     """
-    def nom(station: pd.Series) -> str:                          # ex. "Rue du Papegault, Tinteniac"
+    def nom(station: pd.Series) -> str:                          # ex. "Rue Du Bignon, Chantepie"
         return f"{station['adresse'].title()}, {station['ville'].title()}"
 
     if meilleure["station_id"] == plus_proche["station_id"]:

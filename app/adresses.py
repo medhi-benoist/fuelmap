@@ -34,7 +34,7 @@ def lire_reponse(reponse_json: dict) -> pd.DataFrame:
         longitude, latitude = feature["geometry"]["coordinates"]   # attention : longitude d'abord
         proprietes = feature["properties"]
         lignes.append({
-            "libelle": proprietes.get("label", ""),                 # ex. "Saint-Thual" ou "12 Rue X 35190 Tinténiac"
+            "libelle": proprietes.get("label", ""),                 # ex. "Rennes" ou "21 Rue du Bignon 35135 Chantepie"
             "type": TYPES_LISIBLES.get(proprietes.get("type"), proprietes.get("type", "")),
             "code_postal": proprietes.get("postcode", ""),
             "latitude": latitude,

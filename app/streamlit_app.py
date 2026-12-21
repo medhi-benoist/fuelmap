@@ -90,11 +90,11 @@ lieux_locaux = (
 lieux_locaux["libelle"] = lieux_locaux["cp"] + " " + lieux_locaux["ville"].str.title()   # ex. "69001 Lyon"
 
 with col_lieu:
-    # Champ de texte libre : une commune (« Saint-Thual ») ou une adresse complète.
+    # Champ de texte libre : une commune (« Rennes ») ou une adresse complète.
     # Le texte est envoyé quand on appuie sur Entrée ou qu'on quitte le champ.
     texte_lieu = st.text_input(
         "Autour de",
-        placeholder="Adresse ou commune, ex. « Saint-Thual » ou « 2 rue de Rennes, Tinténiac »",
+        placeholder="Adresse ou commune, ex. « Rennes » ou « 21 rue du Bignon, Chantepie »",
     ).strip()
 
 # On cherche le texte tapé et on propose les résultats dans une liste.
@@ -110,7 +110,7 @@ if texte_lieu:
     if resultats.empty:
         st.warning(f"Aucun lieu trouvé pour « {texte_lieu} ». Vérifie l'orthographe ou ajoute le code postal.")
     else:
-        # Le service peut hésiter (plusieurs « Saint-Thual », une rue au même nom…) :
+        # Le service peut hésiter (la ville de Rennes, mais aussi une « rue de Rennes » ailleurs…) :
         # on montre ses 5 meilleures propositions, la plus probable en premier.
         choix = st.selectbox(
             "Lieu trouvé (le plus probable en premier)",
@@ -221,6 +221,7 @@ if lieu is not None:
         "Mis à jour": lignes["maj"].map(lambda m: texte_anciennete(m, maintenant)),
     })
     formats = {
+        "": st.column_config.TextColumn(width="medium"),        # assez large pour « 🏆 meilleur choix »
         "Vrai coût (€)": st.column_config.NumberColumn(format="%.2f"),
         # %+.2f affiche toujours le signe : +1.20 (on gagne) ou -0.85 (on perd).
         "Économie vs la plus proche (€)": st.column_config.NumberColumn(format="%+.2f"),
