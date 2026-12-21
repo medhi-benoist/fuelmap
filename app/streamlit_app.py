@@ -261,6 +261,12 @@ colonnes_carte = ["longitude", "latitude", "couleur", "prix_txt", "cout_txt", "a
 points = prix[colonnes_carte]
 points_top5 = points.loc[top5.index]
 
+# Interrupteur pour choisir le fond de carte (sombre par défaut). Les couleurs des contours
+# s'adaptent : un contour noir disparaîtrait sur un fond noir, on le passe en blanc.
+carte_sombre = st.toggle("Carte sombre", value=True)
+contour_top5 = [255, 255, 255] if carte_sombre else [20, 20, 20]
+bleu = [80, 160, 255] if carte_sombre else [30, 100, 220]   # bleu plus clair sur fond sombre
+
 couche_stations = pdk.Layer(
     "ScatterplotLayer",                                  # un disque par station
     data=points,
@@ -277,7 +283,7 @@ couche_top5 = pdk.Layer(
     data=points_top5,
     get_position=["longitude", "latitude"],
     get_fill_color="couleur",
-    get_line_color=[20, 20, 20],
+    get_line_color=contour_top5,
     stroked=True,
     line_width_min_pixels=2,
     get_radius=300,
@@ -293,7 +299,7 @@ if lieu is not None:
         get_position=["longitude", "latitude"],
         filled=False,
         stroked=True,
-        get_line_color=[30, 100, 220],
+        get_line_color=bleu,
         line_width_min_pixels=3,
         get_radius=450,
         radius_min_pixels=12,
@@ -304,7 +310,7 @@ if lieu is not None:
         "ScatterplotLayer",
         data=pd.DataFrame({"longitude": [centre["longitude"]], "latitude": [centre["latitude"]]}),
         get_position=["longitude", "latitude"],
-        get_fill_color=[30, 100, 220],
+        get_fill_color=bleu,
         get_line_color=[255, 255, 255],
         stroked=True,
         line_width_min_pixels=2,
@@ -317,16 +323,16 @@ infobulle = {
     "html": "<b>{prix_txt}</b><br/>{cout_txt}{adresse}<br/>{ville_txt}<br/><i>mis à jour {age_txt}</i>",
     "style": {"fontSize": "13px"},
 }
-# Fond de carte « Voyager » de Carto : clair, avec les noms des rues et des villes.
-# Gratuit et sans clé (c'est le même fournisseur que le fond par défaut de Streamlit).
+# Fonds de carte Carto, gratuits et sans clé, tous deux avec les noms des rues et des villes :
+# « Dark Matter » (sombre) ou « Voyager » (clair).
+fond = pdk.map_styles.CARTO_DARK if carte_sombre else pdk.map_styles.CARTO_ROAD
 st.pydeck_chart(
-    pdk.Deck(layers=couches, initial_view_state=vue,
-             tooltip=infobulle, map_style=pdk.map_styles.CARTO_ROAD),
+    pdk.Deck(layers=couches, initial_view_state=vue, tooltip=infobulle, map_style=fond),
     height=520,
 )
 st.caption(("🟢 vrai coût bas → 🔴 vrai coût élevé" if lieu is not None else "🟢 pas cher → 🔴 cher")
            + " (comparé aux autres stations affichées). "
-           "Les points entourés de noir sont le top 5"
+           + f"Les points entourés de {'blanc' if carte_sombre else 'noir'} sont le top 5"
            + (", l'anneau bleu la station la plus proche, le point bleu le lieu choisi" if lieu is not None else "")
            + ". Survole ou touche un point pour voir le détail.")
 
