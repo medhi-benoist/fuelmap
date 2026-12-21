@@ -189,16 +189,28 @@ def ecrire_prix(changements: pd.DataFrame, releve: pd.Timestamp, dossier: Path =
 
 
 # --- 5. Écriture des stations ---------------------------------------------------------
-def ecrire_stations(df_stations: pd.DataFrame, dossier: Path = DOSSIER_DATA) -> bool:
-    """Réécrit data/stations.parquet seulement si quelque chose a changé. Renvoie True si écrit."""
+def ecrire_stations(df_stations: pd.DataFrame, releve: pd.Timestamp, dossier: Path = DOSSIER_DATA) -> bool:
+    """Réécrit data/stations.parquet au plus une fois par jour. Renvoie True si le fichier est écrit.
+
+    Pourquoi une fois par jour : une fiche station change presque à chaque heure (horaires,
+    services...). Réécrire le fichier à chaque passage ajouterait ~0,6 Mo à l'historique Git
+    toutes les heures. Les adresses et coordonnées bougent rarement : un rafraîchissement
+    quotidien suffit pour la carte.
+    """
     chemin = dossier / "stations.parquet"
+    # Petit fichier texte qui garde la date (AAAA-MM-JJ) de la dernière mise à jour des stations.
+    chemin_date = dossier / "stations_maj.txt"
+    aujourdhui = f"{releve:%Y-%m-%d}"
+
+    if chemin.exists() and chemin_date.exists() and chemin_date.read_text().strip() == aujourdhui:
+        return False                                     # déjà mis à jour aujourd'hui : on ne touche à rien
+
     df_stations = df_stations.sort_values("station_id").reset_index(drop=True)  # ordre stable
-    if chemin.exists():
-        ancien = pd.read_parquet(chemin)
-        if ancien.equals(df_stations):                   # rien n'a changé : on ne touche à rien,
-            return False                                 # ça évite de grossir l'historique Git
+    if chemin.exists() and pd.read_parquet(chemin).equals(df_stations):
+        return False                                     # rien n'a changé depuis la dernière fois
     chemin.parent.mkdir(parents=True, exist_ok=True)
     df_stations.to_parquet(chemin, index=False, compression="zstd")
+    chemin_date.write_text(aujourdhui + "\n")           # on note la date du jour
     return True
 
 
@@ -227,7 +239,7 @@ def main() -> None:
     if len(changements):
         chemin = ecrire_prix(changements, releve, args.dossier)
         print(f"Ajouté à {chemin}")
-    if ecrire_stations(df_stations, args.dossier):
+    if ecrire_stations(df_stations, releve, args.dossier):
         print("Fiches stations mises à jour.")
 
 
