@@ -9,7 +9,7 @@ import pytest
 # On rend le dossier app/ importable, comme le fait streamlit_app.py.
 sys.path.append(str(Path(__file__).resolve().parent.parent / "app"))
 from donnees import (  # noqa: E402
-    chercher_lieu_local, couleurs_prix, distance_km, garder_prix_recents, lire_prix_actuels, litres_detour, phrase_conseil, texte_anciennete, vrai_cout,
+    chercher_lieu_local, couleurs_prix, distance_km, garder_prix_recents, lire_prix_actuels, litres_detour, phrase_conseil, station_conseillee, texte_anciennete, vrai_cout,
 )
 
 PARIS = "Europe/Paris"
@@ -108,3 +108,15 @@ def test_phrase_conseil_quand_une_autre_station_gagne():
     assert "Rue B, Ville B" in phrase and "78.63 €" in phrase
     assert "3.63 € de moins" in phrase                      # 82,26 − 78,63
     assert "écart est faible" not in phrase                  # plus d'un euro : pas de réserve
+
+
+def test_phrase_conseil_detour_sous_le_seuil():
+    # Cas réel du 21/12/2026 (Rennes) : 0,19 € de gain pour 5,2 km, sous le seuil de 1 €.
+    proche = _station(1, 1.819, 0.9, 72.97, "ROUTE DE FOUGERES", "RENNES")
+    loin = _station(2, 1.789, 5.2, 72.78, "CENTRE COMMERCIAL ALMA", "RENNES")
+    phrase = phrase_conseil(loin, proche, 40, "Gazole", seuil=1.0)
+    assert phrase.startswith("👉 **Va à la station la plus proche** : Route De Fougeres")
+    assert "que 0.19 €" in phrase and "seuil de 1.00 €" in phrase
+    assert station_conseillee(loin, proche, 1.0)["station_id"] == 1
+    # Avec un seuil à 0 €, le moindre gain suffit : on conseille la plus lointaine.
+    assert station_conseillee(loin, proche, 0.0)["station_id"] == 2

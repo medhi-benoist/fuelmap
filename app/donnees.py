@@ -38,6 +38,7 @@ AGE_MAX_JOURS = 30
 # Hypothèses par défaut du « vrai coût » (modifiables dans l'application).
 LITRES_PLEIN_DEFAUT = 40        # un plein « moyen » : réservoir pas complètement vide
 CONSO_DEFAUT = 6.5              # consommation en litres pour 100 km, ordre de grandeur d'une voiture récente
+SEUIL_DETOUR_DEFAUT = 1.0       # en euros : en dessous de ce gain, un détour ne vaut pas le temps passé (choix de Medhi)
 
 
 def lire_prix_actuels(dossier: Path = DOSSIER_DATA) -> pd.DataFrame:
@@ -167,13 +168,29 @@ def chercher_lieu_local(texte: str, lieux: pd.DataFrame) -> pd.DataFrame:
     return lieux[trouve].head(5)
 
 
-def phrase_conseil(meilleure: pd.Series, plus_proche: pd.Series, litres_plein: float, carburant: str) -> str:
+def station_conseillee(meilleure: pd.Series, plus_proche: pd.Series, seuil: float) -> pd.Series:
+    """Choisit la station à conseiller : la moins chère détour compris, sauf si elle ne fait
+    pas gagner au moins `seuil` euros par rapport à la plus proche.
+
+    Pourquoi : le vrai coût ne compte que le carburant. Le temps passé à rouler, et la route
+    réelle (plus longue que la distance à vol d'oiseau), ne sont pas comptés. Faire 9 km de plus
+    pour gagner 0,19 € n'a pas de sens, même si le calcul dit « moins cher ».
+    """
+    economie = plus_proche["vrai_cout"] - meilleure["vrai_cout"]
+    return meilleure if economie >= seuil else plus_proche
+
+
+def phrase_conseil(meilleure: pd.Series, plus_proche: pd.Series, litres_plein: float, carburant: str,
+                   seuil: float = SEUIL_DETOUR_DEFAUT) -> str:
     """Rédige une phrase qui dit où aller faire le plein, en texte Markdown.
 
     meilleure et plus_proche sont deux lignes du tableau des prix (avec vrai_cout et distance_km).
+    meilleure = la moins chère détour compris ; seuil = gain minimum (€) pour conseiller un détour.
     """
     def nom(station: pd.Series) -> str:                          # ex. "Rue Du Bignon, Chantepie"
         return f"{station['adresse'].title()}, {station['ville'].title()}"
+
+    economie = plus_proche["vrai_cout"] - meilleure["vrai_cout"]   # ce que ferait gagner le détour
 
     if meilleure["station_id"] == plus_proche["station_id"]:
         # Cas 1 : la station la plus proche est aussi la plus rentable.
@@ -183,14 +200,20 @@ def phrase_conseil(meilleure: pd.Series, plus_proche: pd.Series, litres_plein: f
             f"Avec un plein de {litres_plein} L, aucune station plus loin ne vaut le détour."
         )
 
-    # Cas 2 : une station plus loin revient moins cher, détour compris.
-    economie = plus_proche["vrai_cout"] - meilleure["vrai_cout"]
-    phrase = (
+    if economie < seuil:
+        # Cas 2 : une station plus loin est un peu moins chère, mais le gain est sous le seuil.
+        return (
+            f"👉 **Va à la station la plus proche** : {nom(plus_proche)} "
+            f"({plus_proche['distance_km']:.1f} km), {carburant} à {plus_proche['prix']:.3f} €/L. "
+            f"Aller jusqu'à {nom(meilleure)} ({meilleure['distance_km']:.1f} km) ne ferait gagner "
+            f"que {economie:.2f} €, moins que ton seuil de {seuil:.2f} € : le détour n'en vaut pas la peine."
+        )
+
+    # Cas 3 : une station plus loin fait gagner au moins le seuil, détour compris.
+    return (
         f"👉 **Le meilleur choix : {nom(meilleure)}** ({meilleure['distance_km']:.1f} km), "
         f"{carburant} à {meilleure['prix']:.3f} €/L. Plein de {litres_plein} L, détour compris : "
         f"**{meilleure['vrai_cout']:.2f} €**, soit {economie:.2f} € de moins qu'à la plus proche "
-        f"({nom(plus_proche)}, {plus_proche['distance_km']:.1f} km)."
+        f"({nom(plus_proche)}, {plus_proche['distance_km']:.1f} km). "
+        f"Distances à vol d'oiseau : par la route, le détour est un peu plus long."
     )
-    if economie < 1:                                             # moins d'un euro : on le dit franchement
-        phrase += " L'écart est faible : la plus proche reste un bon choix."
-    return phrase

@@ -30,6 +30,7 @@ from donnees import (  # noqa: E402  (import placé après la ligne ci-dessus, c
     CONSO_DEFAUT,
     FUSEAU,
     LITRES_PLEIN_DEFAUT,
+    SEUIL_DETOUR_DEFAUT,
     NOMS_CARBURANTS,
     chercher_lieu_local,
     couleurs_prix,
@@ -37,6 +38,7 @@ from donnees import (  # noqa: E402  (import placé après la ligne ci-dessus, c
     garder_prix_recents,
     lire_prix_actuels,
     phrase_conseil,
+    station_conseillee,
     texte_anciennete,
     vrai_cout,
 )
@@ -152,8 +154,8 @@ if prix.empty:
 # brûlé pour y aller et revenir. Ce calcul n'a de sens qu'autour d'un lieu choisi.
 if lieu is not None:
     # st.expander : un bloc repliable, pour ne pas encombrer la page principale.
-    with st.expander("⚙️ Hypothèses du calcul (plein et consommation)"):
-        h1, h2 = st.columns(2)
+    with st.expander("⚙️ Hypothèses du calcul (plein, consommation, détour)"):
+        h1, h2, h3 = st.columns(3)
         litres_plein = h1.number_input(
             "Litres mis dans le réservoir", min_value=5, max_value=120,
             value=LITRES_PLEIN_DEFAUT, step=5,
@@ -161,6 +163,12 @@ if lieu is not None:
         conso = h2.number_input(
             "Consommation (L/100 km)", min_value=2.0, max_value=25.0,
             value=CONSO_DEFAUT, step=0.5,
+        )
+        # En dessous de ce gain, on conseille la plus proche : le temps passé à rouler compte aussi.
+        seuil = h3.number_input(
+            "Gain minimum pour un détour (€)", min_value=0.0, max_value=20.0,
+            value=SEUIL_DETOUR_DEFAUT, step=0.5,
+            help="Une station plus loin n'est conseillée que si elle fait gagner au moins ce montant.",
         )
         st.caption(
             "Vrai coût = prix au litre × (litres du plein + litres brûlés pour l'aller-retour). "
@@ -187,7 +195,8 @@ else:
 # --- Phrase de conseil (sous les champs, au-dessus du reste : c'est la réponse à la question) ---
 if lieu is not None:
     meilleure = top5.iloc[0]                                 # 1re ligne du classement par vrai coût
-    st.success(phrase_conseil(meilleure, plus_proche, litres_plein, NOMS_CARBURANTS[carburant]))
+    st.success(phrase_conseil(meilleure, plus_proche, litres_plein, NOMS_CARBURANTS[carburant], seuil))
+    conseillee = station_conseillee(meilleure, plus_proche, seuil)   # pour le 🏆 du tableau
 else:
     st.info("👉 Indique une adresse ou une commune pour savoir où faire le plein au meilleur prix, détour compris.")
 
@@ -215,7 +224,7 @@ if lieu is not None:
     # Petit repère pour la meilleure station et la plus proche (parfois la même).
     # Juste un symbole, pour garder la colonne étroite sur téléphone (légende sous le tableau).
     reperes = pd.Series("", index=lignes.index)
-    reperes.iloc[0] = "🏆"
+    reperes[conseillee.name] = "🏆"                          # la station conseillée (seuil compris)
     reperes[plus_proche.name] = reperes[plus_proche.name] + "📍"
     # Ordre des colonnes : la station juste après le repère, pour qu'on la voie même sur
     # un écran étroit ; les détails suivent (on les fait défiler sur le côté si besoin).
@@ -249,7 +258,7 @@ else:
     formats = {"Prix (€/L)": st.column_config.NumberColumn(format="%.3f")}
 st.dataframe(tableau, hide_index=True, column_config=formats)
 if lieu is not None:
-    st.caption("🏆 meilleur choix, 📍 la plus proche. "
+    st.caption("🏆 station conseillée, 📍 la plus proche. "
                "Économie positive : cette station revient moins cher que la plus proche, détour compris. "
                "Négative : le détour coûte plus qu'il ne fait gagner.")
 
