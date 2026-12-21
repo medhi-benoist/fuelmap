@@ -193,11 +193,16 @@ else:
 
 
 # --- Chiffres clés -------------------------------------------------------------------------
-c1, c2, c3 = st.columns(3)
-c1.metric("Meilleur prix au litre", f"{prix['prix'].min():.3f} €/L")
-c2.metric("Prix médian", f"{prix['prix'].median():.3f} €/L",
-          help="La moitié des stations est moins chère que ce prix, l'autre moitié plus chère.")
-c3.metric("Stations", f"{len(prix):,}".replace(",", " "), help=f"Stations {zone} qui vendent ce carburant.")
+# Un conteneur « horizontal » plutôt que st.columns : sur téléphone, st.columns empile les
+# 3 chiffres l'un sous l'autre (presque un écran entier). Ici ils restent côte à côte
+# tant qu'ils tiennent, et passent à la ligne seulement si l'écran est vraiment trop étroit.
+with st.container(horizontal=True, gap="medium"):
+    # L'unité va dans le titre (« €/L ») pour des nombres courts : les 3 tiennent sur un téléphone.
+    st.metric("Meilleur prix (€/L)", f"{prix['prix'].min():.3f}", width="content")
+    st.metric("Prix médian (€/L)", f"{prix['prix'].median():.3f}", width="content",
+              help="La moitié des stations est moins chère que ce prix, l'autre moitié plus chère.")
+    st.metric("Stations", f"{len(prix):,}".replace(",", " "), width="content",
+              help=f"Stations {zone} qui vendent ce carburant.")
 
 
 # --- Top 5 (avant la carte : c'est l'information la plus utile) ---------------------------
@@ -207,21 +212,27 @@ if lieu is not None:
     lignes = top5
     if plus_proche.name not in top5.index:                   # .name = étiquette de la ligne
         lignes = pd.concat([top5, prix.loc[[plus_proche.name]]])
-    # Petit repère texte pour la meilleure station et la plus proche (parfois la même).
+    # Petit repère pour la meilleure station et la plus proche (parfois la même).
+    # Juste un symbole, pour garder la colonne étroite sur téléphone (légende sous le tableau).
     reperes = pd.Series("", index=lignes.index)
-    reperes.iloc[0] = "🏆 meilleur choix"
-    reperes[plus_proche.name] = (reperes[plus_proche.name] + " 📍 la plus proche").strip()
+    reperes.iloc[0] = "🏆"
+    reperes[plus_proche.name] = reperes[plus_proche.name] + "📍"
+    # Ordre des colonnes : la station juste après le repère, pour qu'on la voie même sur
+    # un écran étroit ; les détails suivent (on les fait défiler sur le côté si besoin).
     tableau = pd.DataFrame({
         "": reperes,
+        "Station": lignes["ville"].str.title() + ", " + lignes["adresse"].str.title(),   # la ville d'abord
         "Vrai coût (€)": lignes["vrai_cout"],
-        "Économie vs la plus proche (€)": lignes["economie"],
         "Prix (€/L)": lignes["prix"],
         "Km": lignes["distance_km"].round(1),
-        "Station": lignes["adresse"].str.title() + ", " + lignes["cp"] + " " + lignes["ville"].str.title(),
+        "Économie vs la plus proche (€)": lignes["economie"],
         "Mis à jour": lignes["maj"].map(lambda m: texte_anciennete(m, maintenant)),
     })
     formats = {
-        "": st.column_config.TextColumn(width="medium"),        # assez large pour « 🏆 meilleur choix »
+        # pinned=True : colonne « épinglée », elle reste visible quand on fait défiler le tableau
+        # sur le côté (utile sur téléphone, où toutes les colonnes ne tiennent pas).
+        "": st.column_config.TextColumn(width=40, pinned=True),
+        "Station": st.column_config.TextColumn(width=220, pinned=True),   # en pixels : un compromis téléphone / ordinateur
         "Vrai coût (€)": st.column_config.NumberColumn(format="%.2f"),
         # %+.2f affiche toujours le signe : +1.20 (on gagne) ou -0.85 (on perd).
         "Économie vs la plus proche (€)": st.column_config.NumberColumn(format="%+.2f"),
@@ -232,13 +243,14 @@ else:
     st.caption("Choisis un lieu dans « Autour de » pour classer les stations par vrai coût, détour compris.")
     tableau = pd.DataFrame({
         "Prix (€/L)": top5["prix"],
-        "Station": top5["adresse"].str.title() + ", " + top5["cp"] + " " + top5["ville"].str.title(),
+        "Station": top5["ville"].str.title() + ", " + top5["adresse"].str.title() + " (" + top5["cp"] + ")",
         "Mis à jour": top5["maj"].map(lambda m: texte_anciennete(m, maintenant)),
     })
     formats = {"Prix (€/L)": st.column_config.NumberColumn(format="%.3f")}
 st.dataframe(tableau, hide_index=True, column_config=formats)
 if lieu is not None:
-    st.caption("Économie positive : cette station revient moins cher que la plus proche, détour compris. "
+    st.caption("🏆 meilleur choix, 📍 la plus proche. "
+               "Économie positive : cette station revient moins cher que la plus proche, détour compris. "
                "Négative : le détour coûte plus qu'il ne fait gagner.")
 
 
