@@ -204,39 +204,33 @@ def station_conseillee(meilleure: pd.Series, plus_proche: pd.Series, seuil: floa
     return meilleure if economie >= seuil else plus_proche
 
 
-def phrase_conseil(meilleure: pd.Series, plus_proche: pd.Series, litres_plein: float, carburant: str,
+def phrase_conseil(meilleure: pd.Series, plus_proche: pd.Series, carburant: str,
                    seuil: float = SEUIL_DETOUR_DEFAUT) -> str:
-    """Rédige une phrase qui dit où aller faire le plein, en texte Markdown.
+    """Rédige le conseil (où aller faire le plein) en texte Markdown : la station en gras, puis
+    une ligne courte avec le prix, la distance et la raison.
 
     meilleure et plus_proche sont deux lignes du tableau des prix (avec vrai_cout et distance_km).
     meilleure = la moins chère détour compris ; seuil = gain minimum (€) pour conseiller un détour.
     """
-    nom = nom_station                                            # ex. "Intermarché, Rue Du Bignon, Chantepie"
-
     economie = plus_proche["vrai_cout"] - meilleure["vrai_cout"]   # ce que ferait gagner le détour
+    choix = station_conseillee(meilleure, plus_proche, seuil)      # la station vers laquelle on oriente
 
-    if meilleure["station_id"] == plus_proche["station_id"]:
-        # Cas 1 : la station la plus proche est aussi la plus rentable.
-        return (
-            f"👉 **Va à la station la plus proche** : {nom(plus_proche)} "
-            f"({plus_proche['distance_km']:.1f} km), {carburant} à {plus_proche['prix']:.3f} €/L. "
-            f"Avec un plein de {litres_plein} L, aucune station plus loin ne vaut le détour."
-        )
+    # Ligne 2, commune à tous les cas : le prix affiché à la pompe et la distance.
+    # \u00a0 = espace insécable : le nombre et son unité ne sont jamais séparés en fin de ligne.
+    details = f"{carburant} à {choix['prix']:.3f}\u00a0€/L, à {choix['distance_km']:.1f}\u00a0km."
 
-    if economie < seuil:
-        # Cas 2 : une station plus loin est un peu moins chère, mais le gain est sous le seuil.
-        return (
-            f"👉 **Va à la station la plus proche** : {nom(plus_proche)} "
-            f"({plus_proche['distance_km']:.1f} km), {carburant} à {plus_proche['prix']:.3f} €/L. "
-            f"Aller jusqu'à {nom(meilleure)} ({meilleure['distance_km']:.1f} km) ne ferait gagner "
-            f"que {economie:.2f} €, moins que ton seuil de {seuil:.2f} € : le détour n'en vaut pas la peine."
-        )
+    if choix["station_id"] != plus_proche["station_id"]:
+        # Cas 1 : une station plus loin fait gagner au moins le seuil, détour compris.
+        titre = f"Va à cette station : {nom_station(choix)}"
+        raison = f"Tu gagnes {economie:.2f}\u00a0€ par rapport à la station la plus proche, trajet compris."
+    elif meilleure["station_id"] == plus_proche["station_id"]:
+        # Cas 2 : la station la plus proche est aussi la plus rentable.
+        titre = f"Va à la station la plus proche : {nom_station(choix)}"
+        raison = "Aller plus loin ne te ferait rien gagner."
+    else:
+        # Cas 3 : une station plus loin est un peu moins chère, mais le gain est sous le seuil.
+        titre = f"Va à la station la plus proche : {nom_station(choix)}"
+        raison = f"Aller plus loin ne te ferait gagner que {economie:.2f}\u00a0€."
 
-    # Cas 3 : une station plus loin fait gagner au moins le seuil, détour compris.
-    return (
-        f"👉 **Le meilleur choix : {nom(meilleure)}** ({meilleure['distance_km']:.1f} km), "
-        f"{carburant} à {meilleure['prix']:.3f} €/L. Plein de {litres_plein} L, détour compris : "
-        f"**{meilleure['vrai_cout']:.2f} €**, soit {economie:.2f} € de moins qu'à la plus proche "
-        f"({nom(plus_proche)}, {plus_proche['distance_km']:.1f} km). "
-        f"Distances à vol d'oiseau : par la route, le détour est un peu plus long."
-    )
+    # Une ligne vide en Markdown (\n\n) sépare le titre en gras des détails.
+    return f"👉 **{titre}**\n\n{details} {raison}"

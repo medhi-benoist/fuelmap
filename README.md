@@ -48,7 +48,7 @@ duckdb.sql("""
 ## Application Streamlit
 
 La page principale ([`app/streamlit_app.py`](app/streamlit_app.py)) montre, pour le carburant choisi :
-- le top 5 des stations : sur toute la France, classées par prix au litre ; autour d'une adresse ou d'une commune (rayon de 2 à 50 km), classées par **vrai coût** : prix × (litres du plein + litres brûlés pour l'aller-retour), avec des hypothèses réglables (40 L, 6,5 L/100 km par défaut). La station la plus proche est toujours affichée pour comparer ;
+- le top 5 des stations : sur toute la France, classées par prix au litre ; autour d'une adresse ou d'une commune (rayon de 2 à 50 km), classées par **vrai coût** : prix × (litres du plein + litres brûlés pour l'aller-retour), avec des réglages à remplir directement sur la page (40 L, 6,5 L/100 km et 1 € de gain minimum pour un détour par défaut). La station la plus proche est toujours affichée pour comparer ;
 - une phrase de conseil qui dit où aller faire le plein ;
 - une carte de toutes les stations (fond avec les noms de rues), colorées du vert (pas cher) au rouge (cher).
 

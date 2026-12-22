@@ -96,27 +96,27 @@ def _station(station_id, prix, distance, cout, adresse, ville):
 
 def test_phrase_conseil_quand_la_plus_proche_gagne():
     proche = _station(1, 1.969, 0.4, 78.76, "RUE DU BIGNON", "CHANTEPIE")
-    phrase = phrase_conseil(proche, proche, 40, "Gazole")
+    phrase = phrase_conseil(proche, proche, "Gazole")
     assert "la plus proche" in phrase and "Rue Du Bignon, Chantepie" in phrase
-    assert "aucune station plus loin" in phrase
+    assert "ne te ferait rien gagner" in phrase
 
 
 def test_phrase_conseil_quand_une_autre_station_gagne():
     proche = _station(1, 2.05, 1.0, 82.26, "RUE A", "VILLE A")
     loin = _station(2, 1.95, 5.0, 78.63, "RUE B", "VILLE B")
-    phrase = phrase_conseil(loin, proche, 40, "Gazole")
-    assert "Rue B, Ville B" in phrase and "78.63 €" in phrase
-    assert "3.63 € de moins" in phrase                      # 82,26 − 78,63
-    assert "écart est faible" not in phrase                  # plus d'un euro : pas de réserve
+    phrase = phrase_conseil(loin, proche, "Gazole")
+    assert phrase.startswith("👉 **Va à cette station : Rue B, Ville B**")
+    assert "1.950\u00a0€/L, à 5.0\u00a0km" in phrase        # le prix et la distance de la station conseillée
+    assert "Tu gagnes 3.63\u00a0€" in phrase                 # 82,26 − 78,63
 
 
 def test_phrase_conseil_detour_sous_le_seuil():
     # Cas réel du 21/12/2026 (Rennes) : 0,19 € de gain pour 5,2 km, sous le seuil de 1 €.
     proche = _station(1, 1.819, 0.9, 72.97, "ROUTE DE FOUGERES", "RENNES")
     loin = _station(2, 1.789, 5.2, 72.78, "CENTRE COMMERCIAL ALMA", "RENNES")
-    phrase = phrase_conseil(loin, proche, 40, "Gazole", seuil=1.0)
-    assert phrase.startswith("👉 **Va à la station la plus proche** : Route De Fougeres")
-    assert "que 0.19 €" in phrase and "seuil de 1.00 €" in phrase
+    phrase = phrase_conseil(loin, proche, "Gazole", seuil=1.0)
+    assert phrase.startswith("👉 **Va à la station la plus proche : Route De Fougeres, Rennes**")
+    assert "1.819\u00a0€/L, à 0.9\u00a0km" in phrase and "que 0.19\u00a0€" in phrase
     assert station_conseillee(loin, proche, 1.0)["station_id"] == 1
     # Avec un seuil à 0 €, le moindre gain suffit : on conseille la plus lointaine.
     assert station_conseillee(loin, proche, 0.0)["station_id"] == 2
