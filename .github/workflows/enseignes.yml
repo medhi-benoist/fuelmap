@@ -17,7 +17,9 @@ permissions:
   contents: write           # autorise le workflow à enregistrer le fichier dans le dépôt
 
 concurrency:
-  group: collecte           # même groupe que la collecte horaire : jamais deux écritures en même temps
+  # Même groupe que la collecte horaire (jamais deux écritures en même temps), sauf pour
+  # l'essai d'une pull request, qui n'écrit rien et ne doit pas retarder la collecte.
+  group: ${{ github.event_name == 'pull_request' && 'enseignes-essai' || 'collecte' }}
   cancel-in-progress: false
 
 jobs:
