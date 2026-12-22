@@ -74,7 +74,31 @@ def lire_prix_actuels(dossier: Path = DOSSIER_DATA) -> pd.DataFrame:
     # DuckDB renvoie les dates dans le fuseau de la machine : on les remet à l'heure de Paris.
     df["maj"] = df["maj"].dt.tz_convert(FUSEAU)
     df["releve"] = df["releve"].dt.tz_convert(FUSEAU)
-    return df
+    return ajouter_enseignes(df, dossier)
+
+
+def ajouter_enseignes(df: pd.DataFrame, dossier: Path = DOSSIER_DATA) -> pd.DataFrame:
+    """Ajoute la colonne « enseigne » (Intermarché, TotalEnergies...) quand on la connaît.
+
+    Les enseignes viennent d'OpenStreetMap (voir enseignes.py à la racine du dépôt).
+    Si le fichier n'existe pas encore, ou si la station est inconnue, l'enseigne reste vide.
+    """
+    fichier = dossier / "enseignes.parquet"
+    if not fichier.exists():
+        return df.assign(enseigne=pd.NA)
+    enseignes = pd.read_parquet(fichier)
+    # how="left" : on garde toutes les stations, même celles sans enseigne connue.
+    return df.merge(enseignes, on="station_id", how="left")
+
+
+def nom_station(station: pd.Series) -> str:
+    """Nom lisible d'une station : l'enseigne si on la connaît, puis l'adresse et la ville.
+
+    Ex. « Intermarché, Le Pré des Landes, Taden » ou, sans enseigne, « Rue Du Bignon, Chantepie ».
+    """
+    adresse = f"{station['adresse'].title()}, {station['ville'].title()}"
+    enseigne = station.get("enseigne")                       # .get : pas d'erreur si la colonne manque
+    return f"{enseigne}, {adresse}" if pd.notna(enseigne) else adresse
 
 
 def garder_prix_recents(df: pd.DataFrame, maintenant: pd.Timestamp, age_max_jours: int = AGE_MAX_JOURS) -> pd.DataFrame:
@@ -187,8 +211,7 @@ def phrase_conseil(meilleure: pd.Series, plus_proche: pd.Series, litres_plein: f
     meilleure et plus_proche sont deux lignes du tableau des prix (avec vrai_cout et distance_km).
     meilleure = la moins chère détour compris ; seuil = gain minimum (€) pour conseiller un détour.
     """
-    def nom(station: pd.Series) -> str:                          # ex. "Rue Du Bignon, Chantepie"
-        return f"{station['adresse'].title()}, {station['ville'].title()}"
+    nom = nom_station                                            # ex. "Intermarché, Rue Du Bignon, Chantepie"
 
     economie = plus_proche["vrai_cout"] - meilleure["vrai_cout"]   # ce que ferait gagner le détour
 
