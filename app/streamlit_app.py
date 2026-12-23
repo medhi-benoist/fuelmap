@@ -67,6 +67,17 @@ def chercher_adresses_en_cache(texte: str) -> pd.DataFrame:
     return chercher_adresses(texte)
 
 
+def texte_station(lignes: pd.DataFrame) -> pd.Series:
+    """Texte de la colonne Station : « Intermarché · Taden, Le Pré Des Landes ».
+
+    L'enseigne d'abord (quand on la connaît), puis la ville, puis l'adresse : sur un téléphone,
+    seul le début du texte est visible, et c'est la partie la plus parlante.
+    """
+    lieu_station = lignes["ville"].str.title() + ", " + lignes["adresse"].str.title()
+    prefixe = (lignes["enseigne"].astype("string") + " · ").fillna("")   # vide si enseigne inconnue
+    return prefixe + lieu_station
+
+
 tous_les_prix = charger_donnees()
 maintenant = pd.Timestamp.now(tz=FUSEAU)                     # heure actuelle à Paris
 
@@ -230,7 +241,7 @@ if lieu is not None:
     # un écran étroit ; les détails suivent (on les fait défiler sur le côté si besoin).
     tableau = pd.DataFrame({
         "": reperes,
-        "Station": lignes["ville"].str.title() + ", " + lignes["adresse"].str.title(),   # la ville d'abord
+        "Station": texte_station(lignes),                    # enseigne, puis ville, puis adresse
         "Vrai coût (€)": lignes["vrai_cout"],
         "Prix (€/L)": lignes["prix"],
         "Km": lignes["distance_km"].round(1),
@@ -252,7 +263,7 @@ else:
     st.caption("Choisis un lieu dans « Autour de » pour classer les stations par vrai coût, détour compris.")
     tableau = pd.DataFrame({
         "Prix (€/L)": top5["prix"],
-        "Station": top5["ville"].str.title() + ", " + top5["adresse"].str.title() + " (" + top5["cp"] + ")",
+        "Station": texte_station(top5) + " (" + top5["cp"] + ")",
         "Mis à jour": top5["maj"].map(lambda m: texte_anciennete(m, maintenant)),
     })
     formats = {"Prix (€/L)": st.column_config.NumberColumn(format="%.3f")}
@@ -268,6 +279,8 @@ if lieu is not None:
 prix["prix_txt"] = prix["prix"].map(lambda p: f"{p:.3f} €/L")
 prix["age_txt"] = prix["maj"].map(lambda m: texte_anciennete(m, maintenant))
 prix["ville_txt"] = prix["cp"] + " " + prix["ville"].str.title()
+# Enseigne en gras sur sa propre ligne, ou rien si on ne la connaît pas.
+prix["enseigne_txt"] = ("<b>" + prix["enseigne"].astype("string") + "</b><br/>").fillna("")
 # Couleur [R, V, B] de chaque station : selon le vrai coût autour d'un lieu (pour que la carte
 # raconte la même chose que le tableau), sinon selon le prix au litre.
 prix["couleur"] = couleurs_prix(prix["vrai_cout"] if lieu is not None else prix["prix"])
@@ -279,7 +292,7 @@ else:
     prix["cout_txt"] = ""
 
 # Pydeck n'accepte que des colonnes simples (pas de dates) : on ne lui donne que l'utile.
-colonnes_carte = ["longitude", "latitude", "couleur", "prix_txt", "cout_txt", "age_txt", "adresse", "ville_txt"]
+colonnes_carte = ["longitude", "latitude", "couleur", "prix_txt", "cout_txt", "age_txt", "enseigne_txt", "adresse", "ville_txt"]
 points = prix[colonnes_carte]
 points_top5 = points.loc[top5.index]
 
@@ -336,7 +349,7 @@ if lieu is not None:
     ))
 
 infobulle = {
-    "html": "<b>{prix_txt}</b><br/>{cout_txt}{adresse}<br/>{ville_txt}<br/><i>mis à jour {age_txt}</i>",
+    "html": "<b>{prix_txt}</b><br/>{cout_txt}{enseigne_txt}{adresse}<br/>{ville_txt}<br/><i>mis à jour {age_txt}</i>",
     "style": {"fontSize": "13px"},
 }
 # Fond de carte « Voyager » de Carto : clair, avec les noms des rues et des villes.
@@ -363,7 +376,9 @@ st.caption(
 st.caption(
     "Adresses : service de géocodage de la Géoplateforme (IGN, Base Adresse Nationale). "
     "Le texte tapé est envoyé à ce service public pour trouver le lieu ; FuelMap n'enregistre rien. "
-    "Fond de carte © [CARTO](https://carto.com/attributions), © [OpenStreetMap](https://www.openstreetmap.org/copyright)."
+    "Fond de carte © [CARTO](https://carto.com/attributions), © [OpenStreetMap](https://www.openstreetmap.org/copyright). "
+    "Enseignes des stations : © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright) "
+    "(licence ODbL), via [data.gouv.fr](https://www.data.gouv.fr/datasets/stations-service-1)."
 )
 st.caption(
     "Source : Ministère de l'Économie, [prix-carburants.gouv.fr](https://www.prix-carburants.gouv.fr/rubrique/opendata/), "

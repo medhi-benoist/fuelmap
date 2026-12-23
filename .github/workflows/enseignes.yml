@@ -1,0 +1,59 @@
+# Mise à jour hebdomadaire des enseignes des stations (Intermarché, TotalEnergies...).
+# Source : OpenStreetMap, via data.gouv.fr (voir enseignes.py). Les marques changent rarement :
+# une fois par semaine suffit.
+name: Mise à jour des enseignes
+
+on:
+  schedule:
+    - cron: "47 4 * * 1"   # chaque lundi à 4 h 47 (heure UTC)
+  workflow_dispatch:        # bouton « Run workflow » pour lancer une mise à jour à la main
+  push:                     # et juste après la fusion de ce script dans main, pour avoir le fichier tout de suite
+    branches: [main]
+    paths: [enseignes.py, .github/workflows/enseignes.yml]
+  pull_request:             # sur une pull request : on vérifie seulement que le téléchargement marche
+    paths: [enseignes.py, .github/workflows/enseignes.yml]
+
+permissions:
+  contents: write           # autorise le workflow à enregistrer le fichier dans le dépôt
+
+concurrency:
+  # Même groupe que la collecte horaire (jamais deux écritures en même temps), sauf pour
+  # l'essai d'une pull request, qui n'écrit rien et ne doit pas retarder la collecte.
+  group: ${{ github.event_name == 'pull_request' && 'enseignes-essai' || 'collecte' }}
+  cancel-in-progress: false
+
+jobs:
+  enseignes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Récupérer le code du dépôt
+        uses: actions/checkout@v6
+
+      - name: Installer Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer les bibliothèques
+        run: pip install -r requirements.txt
+
+      - name: Essai sur le vrai fichier (pull request uniquement, rien n'est écrit)
+        if: github.event_name == 'pull_request'
+        run: python enseignes.py --essai
+
+      - name: Télécharger les enseignes
+        if: github.event_name != 'pull_request'
+        run: python enseignes.py
+
+      - name: Enregistrer le fichier dans le dépôt
+        if: github.event_name != 'pull_request'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/enseignes.parquet
+          git diff --cached --quiet && echo "Enseignes inchangées." && exit 0
+          git commit -m "Enseignes du $(TZ=Europe/Paris date '+%Y-%m-%d')"
+          git pull --rebase
+          git push
