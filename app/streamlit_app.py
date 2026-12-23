@@ -193,8 +193,6 @@ if lieu is not None:
     # La station la plus proche sert de point de comparaison : c'est celle où l'on irait
     # « par défaut », sans réfléchir. idxmin() donne l'étiquette de la ligne de distance minimale.
     plus_proche = prix.loc[prix["distance_km"].idxmin()]
-    # Économie = ce que coûte la plus proche − ce que coûte cette station (positif = on gagne).
-    prix["economie"] = plus_proche["vrai_cout"] - prix["vrai_cout"]
 
     # Top 5 : le vrai coût le plus bas d'abord ; à égalité, la plus proche.
     top5 = prix.sort_values(["vrai_cout", "distance_km"]).head(5)
@@ -235,14 +233,14 @@ if lieu is not None:
     reperes[plus_proche.name] = reperes[plus_proche.name] + "📍 "
     tableau = pd.DataFrame({
         "Station": reperes + texte_station(lignes),          # symbole, enseigne, ville, adresse
-        "Vrai coût": lignes["vrai_cout"].map("{:.2f}\u00a0€".format),   # \u00a0 = espace insécable : le € reste collé au nombre
+        "Coût du plein, trajet compris": lignes["vrai_cout"].map("{:.2f}\u00a0€".format),   # \u00a0 = espace insécable : le € reste collé au nombre
         "Prix au litre": lignes["prix"].map("{:.3f}\u00a0€".format),
         "Distance": lignes["distance_km"].map("{:.1f}\u00a0km".format),
         "Mis à jour": lignes["maj"].map(lambda m: texte_anciennete(m, maintenant)),
     })
 else:
     st.subheader(f"Top 5 {NOMS_CARBURANTS[carburant]} en France (prix au litre)")
-    st.caption("Choisis un lieu dans « Autour de moi » pour classer les stations par vrai coût, détour compris.")
+    st.caption("Choisis un lieu dans « Autour de moi » pour classer les stations selon le coût du plein, trajet compris.")
     tableau = pd.DataFrame({
         "Prix au litre": top5["prix"].map("{:.3f}\u00a0€".format),
         "Station": texte_station(top5) + " (" + top5["cp"] + ")",
@@ -266,7 +264,7 @@ prix["couleur"] = couleurs_prix(prix["vrai_cout"] if lieu is not None else prix[
 # Ligne en plus dans l'infobulle quand un lieu est choisi (sinon texte vide).
 if lieu is not None:
     prix["cout_txt"] = prix.apply(
-        lambda r: f"Vrai coût : {r['vrai_cout']:.2f} € ({r['distance_km']:.1f} km)<br/>", axis=1)
+        lambda r: f"Coût du plein, trajet compris : {r['vrai_cout']:.2f} € ({r['distance_km']:.1f} km)<br/>", axis=1)
 else:
     prix["cout_txt"] = ""
 
@@ -338,7 +336,7 @@ st.pydeck_chart(
              tooltip=infobulle, map_style=pdk.map_styles.CARTO_ROAD),
     height=520,
 )
-st.caption(("🟢 vrai coût bas → 🔴 vrai coût élevé" if lieu is not None else "🟢 pas cher → 🔴 cher")
+st.caption(("🟢 plein pas cher → 🔴 plein cher, trajet compris" if lieu is not None else "🟢 pas cher → 🔴 cher")
            + " (comparé aux autres stations affichées). "
            "Les points entourés de noir sont le top 5"
            + (", l'anneau bleu la station la plus proche, le point bleu le lieu choisi" if lieu is not None else "")
