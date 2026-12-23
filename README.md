@@ -1,13 +1,17 @@
 # FuelMap
 
-Suivi des prix des carburants en France en quasi temps réel.
+[![Ouvrir l'application](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://fuelmap-france.streamlit.app/)
 
-Projet de portfolio : une collecte automatique toutes les heures, un historique qui s'accumule, et une application Streamlit avec une carte des stations les moins chères.
+**👉 Essayer l'application en ligne : [fuelmap-france.streamlit.app](https://fuelmap-france.streamlit.app/)**
+
+Suivi des prix des carburants en France, mis à jour plusieurs fois par jour.
+
+Projet de portfolio : une collecte automatique des prix officiels, un historique qui s'accumule, et une application Streamlit qui montre sur une carte où faire le plein au meilleur coût.
 
 ## Comment ça marche
 
-1. **Collecte** : toutes les heures, GitHub Actions lance [`collecte.py`](collecte.py) (voir [le workflow](.github/workflows/collecte.yml)).
-2. Le script télécharge le flux officiel, garde **seulement les prix qui ont changé** depuis le passage précédent (environ 2 % par heure) et les ajoute au fichier du jour.
+1. **Collecte** : GitHub Actions lance [`collecte.py`](collecte.py) (voir [le workflow](.github/workflows/collecte.yml)). Le workflow est programmé toutes les heures, mais GitHub retarde ou saute souvent les tâches planifiées gratuites : en pratique, on obtient 3 à 5 relevés par jour, ce qui suffit pour suivre l'évolution des prix (chaque prix change en moyenne moins d'une fois par jour).
+2. Le script télécharge le flux officiel, garde **seulement les prix qui ont changé** depuis le passage précédent et les ajoute au fichier du jour.
 3. Les données sont enregistrées dans le dépôt :
 
 ```
@@ -48,9 +52,11 @@ duckdb.sql("""
 ## Application Streamlit
 
 La page principale ([`app/streamlit_app.py`](app/streamlit_app.py)) montre, pour le carburant choisi :
-- le top 5 des stations : sur toute la France, classées par prix au litre ; autour d'une adresse ou d'une commune (rayon de 2 à 50 km), classées par **vrai coût** : prix × (litres du plein + litres brûlés pour l'aller-retour), avec des réglages à remplir directement sur la page (40 L, 6,5 L/100 km et 1 € de gain minimum pour un détour par défaut). La station la plus proche est toujours affichée pour comparer ;
+- le top 5 des stations : sur toute la France, classées par prix au litre ; autour d'une adresse ou d'une commune (rayon de 2 à 50 km), classées par **coût du plein, trajet compris** : prix × (litres du plein + litres brûlés pour l'aller-retour), avec des réglages à remplir directement sur la page (40 L, 6,5 L/100 km et 1 € de gain minimum pour un détour par défaut). La station la plus proche est toujours affichée pour comparer ;
 - une phrase de conseil qui dit où aller faire le plein ;
 - une carte de toutes les stations (fond avec les noms de rues), colorées du vert (pas cher) au rouge (cher).
+
+L'enseigne de chaque station (Intermarché, TotalEnergies…) vient d'[OpenStreetMap](https://www.openstreetmap.org/), car le flux officiel ne la donne pas. Elle est mise à jour chaque lundi par [`enseignes.py`](enseignes.py).
 
 Le lieu de départ se tape librement (commune ou adresse complète) : il est trouvé par le [service de géocodage de la Géoplateforme](https://geoservices.ign.fr/documentation/services/services-geoplateforme/geocodage) (IGN, Base Adresse Nationale), gratuit et sans clé. S'il ne répond pas, l'appli cherche parmi les villes qui ont une station.
 
@@ -74,6 +80,8 @@ python collecte.py            # vraie collecte dans data/
 
 Données : **Ministère de l'Économie, des Finances et de la Souveraineté industrielle et numérique**, site [prix-carburants.gouv.fr](https://www.prix-carburants.gouv.fr/rubrique/opendata/), flux instantané `https://donnees.roulez-eco.fr/opendata/instantane` (mis à jour toutes les 10 minutes).
 Réutilisées sous la [Licence Ouverte / Open Licence version 2.0](https://www.etalab.gouv.fr/licence-ouverte-open-licence/) (Etalab). Fiche sur [data.gouv.fr](https://www.data.gouv.fr/datasets/6407d088d4e23dc662022e2c).
+
+Enseignes des stations : © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright), sous licence [ODbL](https://opendatacommons.org/licenses/odbl/).
 
 Les prix sont déclarés par les stations elles-mêmes : ils peuvent parfois différer du prix affiché sur place.
 
