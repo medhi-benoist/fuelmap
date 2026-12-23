@@ -7,7 +7,7 @@ Lancer en local, depuis la racine du dépôt :
 
 Contenu de la page (volontairement simple) :
   1. un filtre carburant (liste déroulante), une adresse ou une commune, et un rayon ;
-     puis une phrase de conseil qui dit où aller faire le plein, et les réglages du plein ;
+     les réglages du plein, puis une phrase de conseil qui dit où aller faire le plein ;
   2. le top 5 des stations : classées par « vrai coût » (plein + détour) autour d'un lieu,
      ou par prix au litre sur toute la France ;
   3. une carte des stations, points colorés du vert (pas cher) au rouge (cher).
@@ -164,24 +164,23 @@ if prix.empty:
 # Une station moins chère mais loin peut coûter plus cher au final, à cause du carburant
 # brûlé pour y aller et revenir. Ce calcul n'a de sens qu'autour d'un lieu choisi.
 if lieu is not None:
-    # Emplacement réservé pour le conseil : il a besoin des réglages ci-dessous pour être calculé,
-    # mais on veut l'afficher AU-DESSUS d'eux, pour qu'il soit visible sans défiler sur téléphone.
-    place_conseil = st.container()
-
     # Trois cases toujours visibles, à remplir directement (pas de volet à ouvrir).
     st.markdown("**Mon plein et ma voiture**")
-    r1, r2, r3 = st.columns(3)
-    litres_plein = r1.number_input(
+    # Un conteneur « horizontal » plutôt que st.columns : sur téléphone, st.columns empile les
+    # cases une par une et repousse le conseil hors de l'écran. Ici elles restent côte à côte
+    # tant qu'il y a la place. "bottom" aligne les cases même si un titre prend deux lignes.
+    cases = st.container(horizontal=True, vertical_alignment="bottom")
+    litres_plein = cases.number_input(
         "Je mets combien de litres ?", min_value=5, max_value=120,
         value=LITRES_PLEIN_DEFAUT, step=5,
     )
-    conso = r2.number_input(
+    conso = cases.number_input(
         "Ma voiture consomme (L/100 km)", min_value=2.0, max_value=25.0,
         value=CONSO_DEFAUT, step=0.5, format="%.1f",
         help="Sert à compter le carburant brûlé pour aller à la station et revenir.",
     )
     # En dessous de ce gain, on conseille la plus proche : le temps passé à rouler compte aussi.
-    seuil = r3.number_input(
+    seuil = cases.number_input(
         "Faire un détour si je gagne au moins (€)", min_value=0.0, max_value=20.0,
         value=SEUIL_DETOUR_DEFAUT, step=0.5, format="%.2f",
         help="En dessous de ce montant, FuelMap te conseille la station la plus proche.",
@@ -201,10 +200,10 @@ else:
     top5 = prix.sort_values("prix").head(5)                  # toute la France : prix au litre seul
 
 
-# --- Phrase de conseil (juste sous le lieu, au-dessus du reste : c'est la réponse à la question) ---
+# --- Phrase de conseil (sous les champs et les réglages, juste avant le Top 5 et la carte qui l'expliquent) ---
 if lieu is not None:
     meilleure = top5.iloc[0]                                 # 1re ligne du classement par vrai coût
-    place_conseil.success(phrase_conseil(meilleure, plus_proche, NOMS_CARBURANTS[carburant], seuil))
+    st.success(phrase_conseil(meilleure, plus_proche, NOMS_CARBURANTS[carburant], seuil))
     conseillee = station_conseillee(meilleure, plus_proche, seuil)   # pour le 🏆 du tableau
 else:
     st.info("👉 Indique une adresse ou une commune pour savoir où faire le plein au meilleur prix, détour compris.")
