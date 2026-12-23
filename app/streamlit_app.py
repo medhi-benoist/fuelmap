@@ -7,7 +7,7 @@ Lancer en local, depuis la racine du dépôt :
 
 Contenu de la page (volontairement simple) :
   1. un filtre carburant (liste déroulante), une adresse ou une commune, et un rayon ;
-     puis une phrase de conseil qui dit où aller faire le plein ;
+     puis une phrase de conseil qui dit où aller faire le plein, et les réglages du plein ;
   2. le top 5 des stations : classées par « vrai coût » (plein + détour) autour d'un lieu,
      ou par prix au litre sur toute la France ;
   3. une carte des stations, points colorés du vert (pas cher) au rouge (cher).
@@ -106,7 +106,7 @@ with col_lieu:
     # Champ de texte libre : une commune (« Rennes ») ou une adresse complète.
     # Le texte est envoyé quand on appuie sur Entrée ou qu'on quitte le champ.
     texte_lieu = st.text_input(
-        "Autour de",
+        "Autour de moi",
         placeholder="Adresse ou commune, ex. « Rennes » ou « 21 rue du Bignon, Chantepie »",
     ).strip()
 
@@ -160,32 +160,32 @@ if prix.empty:
     st.warning(f"Aucune station ne propose du {NOMS_CARBURANTS[carburant]} {zone}. Essaie un rayon plus grand.")
     st.stop()                                                # on arrête le script ici
 
-# --- Hypothèses du « vrai coût » ----------------------------------------------------------
+# --- Mon plein : les réglages du « vrai coût » --------------------------------------------
 # Une station moins chère mais loin peut coûter plus cher au final, à cause du carburant
 # brûlé pour y aller et revenir. Ce calcul n'a de sens qu'autour d'un lieu choisi.
 if lieu is not None:
-    # st.expander : un bloc repliable, pour ne pas encombrer la page principale.
-    with st.expander("⚙️ Hypothèses du calcul (plein, consommation, détour)"):
-        h1, h2, h3 = st.columns(3)
-        litres_plein = h1.number_input(
-            "Litres mis dans le réservoir", min_value=5, max_value=120,
-            value=LITRES_PLEIN_DEFAUT, step=5,
-        )
-        conso = h2.number_input(
-            "Consommation (L/100 km)", min_value=2.0, max_value=25.0,
-            value=CONSO_DEFAUT, step=0.5,
-        )
-        # En dessous de ce gain, on conseille la plus proche : le temps passé à rouler compte aussi.
-        seuil = h3.number_input(
-            "Gain minimum pour un détour (€)", min_value=0.0, max_value=20.0,
-            value=SEUIL_DETOUR_DEFAUT, step=0.5,
-            help="Une station plus loin n'est conseillée que si elle fait gagner au moins ce montant.",
-        )
-        st.caption(
-            "Vrai coût = prix au litre × (litres du plein + litres brûlés pour l'aller-retour). "
-            "Distances à vol d'oiseau : la vraie route est un peu plus longue, "
-            "donc le coût réel du détour est en général un peu plus élevé."
-        )
+    # Emplacement réservé pour le conseil : il a besoin des réglages ci-dessous pour être calculé,
+    # mais on veut l'afficher AU-DESSUS d'eux, pour qu'il soit visible sans défiler sur téléphone.
+    place_conseil = st.container()
+
+    # Trois cases toujours visibles, à remplir directement (pas de volet à ouvrir).
+    st.markdown("**Mon plein et ma voiture**")
+    r1, r2, r3 = st.columns(3)
+    litres_plein = r1.number_input(
+        "Je mets combien de litres ?", min_value=5, max_value=120,
+        value=LITRES_PLEIN_DEFAUT, step=5,
+    )
+    conso = r2.number_input(
+        "Ma voiture consomme (L/100 km)", min_value=2.0, max_value=25.0,
+        value=CONSO_DEFAUT, step=0.5, format="%.1f",
+        help="Sert à compter le carburant brûlé pour aller à la station et revenir.",
+    )
+    # En dessous de ce gain, on conseille la plus proche : le temps passé à rouler compte aussi.
+    seuil = r3.number_input(
+        "Faire un détour si je gagne au moins (€)", min_value=0.0, max_value=20.0,
+        value=SEUIL_DETOUR_DEFAUT, step=0.5, format="%.2f",
+        help="En dessous de ce montant, FuelMap te conseille la station la plus proche.",
+    )
 
     # Calcul pour toutes les stations du rayon d'un coup (colonnes entières, sans boucle).
     prix["vrai_cout"] = vrai_cout(prix["prix"], prix["distance_km"], litres_plein, conso)
@@ -193,8 +193,6 @@ if lieu is not None:
     # La station la plus proche sert de point de comparaison : c'est celle où l'on irait
     # « par défaut », sans réfléchir. idxmin() donne l'étiquette de la ligne de distance minimale.
     plus_proche = prix.loc[prix["distance_km"].idxmin()]
-    # Économie = ce que coûte la plus proche − ce que coûte cette station (positif = on gagne).
-    prix["economie"] = plus_proche["vrai_cout"] - prix["vrai_cout"]
 
     # Top 5 : le vrai coût le plus bas d'abord ; à égalité, la plus proche.
     top5 = prix.sort_values(["vrai_cout", "distance_km"]).head(5)
@@ -203,75 +201,54 @@ else:
     top5 = prix.sort_values("prix").head(5)                  # toute la France : prix au litre seul
 
 
-# --- Phrase de conseil (sous les champs, au-dessus du reste : c'est la réponse à la question) ---
+# --- Phrase de conseil (juste sous le lieu, au-dessus du reste : c'est la réponse à la question) ---
 if lieu is not None:
     meilleure = top5.iloc[0]                                 # 1re ligne du classement par vrai coût
-    st.success(phrase_conseil(meilleure, plus_proche, litres_plein, NOMS_CARBURANTS[carburant], seuil))
+    place_conseil.success(phrase_conseil(meilleure, plus_proche, NOMS_CARBURANTS[carburant], seuil))
     conseillee = station_conseillee(meilleure, plus_proche, seuil)   # pour le 🏆 du tableau
 else:
     st.info("👉 Indique une adresse ou une commune pour savoir où faire le plein au meilleur prix, détour compris.")
 
 
-# --- Chiffres clés -------------------------------------------------------------------------
-# Un conteneur « horizontal » plutôt que st.columns : sur téléphone, st.columns empile les
-# 3 chiffres l'un sous l'autre (presque un écran entier). Ici ils restent côte à côte
-# tant qu'ils tiennent, et passent à la ligne seulement si l'écran est vraiment trop étroit.
-with st.container(horizontal=True, gap="medium"):
-    # L'unité va dans le titre (« €/L ») pour des nombres courts : les 3 tiennent sur un téléphone.
-    st.metric("Meilleur prix (€/L)", f"{prix['prix'].min():.3f}", width="content")
-    st.metric("Prix médian (€/L)", f"{prix['prix'].median():.3f}", width="content",
-              help="La moitié des stations est moins chère que ce prix, l'autre moitié plus chère.")
-    st.metric("Stations", f"{len(prix):,}".replace(",", " "), width="content",
-              help=f"Stations {zone} qui vendent ce carburant.")
+# --- Meilleur prix au litre : une simple ligne discrète ------------------------------------
+# Le conseil est l'information principale. Le prix le plus bas n'est pas toujours
+# celui de la station conseillée (elle peut être trop loin) : on le donne donc en petit.
+nb_stations = f"{len(prix):,}".replace(",", " ")             # 9 835 plutôt que 9,835
+st.caption(f"Prix le plus bas {zone} : **{prix['prix'].min():.3f} €/L** ({nb_stations} stations comparées)")
 
 
 # --- Top 5 (avant la carte : c'est l'information la plus utile) ---------------------------
 if lieu is not None:
     st.subheader(f"Top 5 {NOMS_CARBURANTS[carburant]} : plein de {litres_plein} L, détour compris")
+    # Légende des symboles AVANT le tableau : placée dessous, elle passait inaperçue.
+    st.markdown("🏆 station conseillée  \n📍 station la plus proche")   # 2 espaces + \n = retour à la ligne
     # La plus proche est toujours affichée : si elle n'est pas dans le top 5, on l'ajoute en bas.
     lignes = top5
     if plus_proche.name not in top5.index:                   # .name = étiquette de la ligne
         lignes = pd.concat([top5, prix.loc[[plus_proche.name]]])
     # Petit repère pour la meilleure station et la plus proche (parfois la même).
-    # Juste un symbole, pour garder la colonne étroite sur téléphone (légende sous le tableau).
+    # Un symbole devant le nom, plutôt qu'une colonne à part : ça laisse plus de place sur téléphone.
     reperes = pd.Series("", index=lignes.index)
-    reperes[conseillee.name] = "🏆"                          # la station conseillée (seuil compris)
-    reperes[plus_proche.name] = reperes[plus_proche.name] + "📍"
-    # Ordre des colonnes : la station juste après le repère, pour qu'on la voie même sur
-    # un écran étroit ; les détails suivent (on les fait défiler sur le côté si besoin).
+    reperes[conseillee.name] = "🏆 "                          # la station conseillée (seuil compris)
+    reperes[plus_proche.name] = reperes[plus_proche.name] + "📍 "
     tableau = pd.DataFrame({
-        "": reperes,
-        "Station": texte_station(lignes),                    # enseigne, puis ville, puis adresse
-        "Vrai coût (€)": lignes["vrai_cout"],
-        "Prix (€/L)": lignes["prix"],
-        "Km": lignes["distance_km"].round(1),
-        "Économie vs la plus proche (€)": lignes["economie"],
+        "Station": reperes + texte_station(lignes),          # symbole, enseigne, ville, adresse
+        "Coût du plein, trajet compris": lignes["vrai_cout"].map("{:.2f}\u00a0€".format),   # \u00a0 = espace insécable : le € reste collé au nombre
+        "Prix au litre": lignes["prix"].map("{:.3f}\u00a0€".format),
+        "Distance": lignes["distance_km"].map("{:.1f}\u00a0km".format),
         "Mis à jour": lignes["maj"].map(lambda m: texte_anciennete(m, maintenant)),
     })
-    formats = {
-        # pinned=True : colonne « épinglée », elle reste visible quand on fait défiler le tableau
-        # sur le côté (utile sur téléphone, où toutes les colonnes ne tiennent pas).
-        "": st.column_config.TextColumn(width=40, pinned=True),
-        "Station": st.column_config.TextColumn(width=220, pinned=True),   # en pixels : un compromis téléphone / ordinateur
-        "Vrai coût (€)": st.column_config.NumberColumn(format="%.2f"),
-        # %+.2f affiche toujours le signe : +1.20 (on gagne) ou -0.85 (on perd).
-        "Économie vs la plus proche (€)": st.column_config.NumberColumn(format="%+.2f"),
-        "Prix (€/L)": st.column_config.NumberColumn(format="%.3f"),
-    }
 else:
     st.subheader(f"Top 5 {NOMS_CARBURANTS[carburant]} en France (prix au litre)")
-    st.caption("Choisis un lieu dans « Autour de » pour classer les stations par vrai coût, détour compris.")
+    st.caption("Choisis un lieu dans « Autour de moi » pour classer les stations selon le coût du plein, trajet compris.")
     tableau = pd.DataFrame({
-        "Prix (€/L)": top5["prix"],
+        "Prix au litre": top5["prix"].map("{:.3f}\u00a0€".format),
         "Station": texte_station(top5) + " (" + top5["cp"] + ")",
         "Mis à jour": top5["maj"].map(lambda m: texte_anciennete(m, maintenant)),
     })
-    formats = {"Prix (€/L)": st.column_config.NumberColumn(format="%.3f")}
-st.dataframe(tableau, hide_index=True, column_config=formats)
-if lieu is not None:
-    st.caption("🏆 station conseillée, 📍 la plus proche. "
-               "Économie positive : cette station revient moins cher que la plus proche, détour compris. "
-               "Négative : le détour coûte plus qu'il ne fait gagner.")
+# st.table plutôt que st.dataframe : le nom de la station s'affiche en entier, et passe à la
+# ligne sur un petit écran au lieu d'être coupé.
+st.table(tableau, hide_index=True, border="horizontal")
 
 
 # --- Carte -------------------------------------------------------------------------------------
@@ -287,7 +264,7 @@ prix["couleur"] = couleurs_prix(prix["vrai_cout"] if lieu is not None else prix[
 # Ligne en plus dans l'infobulle quand un lieu est choisi (sinon texte vide).
 if lieu is not None:
     prix["cout_txt"] = prix.apply(
-        lambda r: f"Vrai coût : {r['vrai_cout']:.2f} € ({r['distance_km']:.1f} km)<br/>", axis=1)
+        lambda r: f"Coût du plein, trajet compris : {r['vrai_cout']:.2f} € ({r['distance_km']:.1f} km)<br/>", axis=1)
 else:
     prix["cout_txt"] = ""
 
@@ -359,7 +336,7 @@ st.pydeck_chart(
              tooltip=infobulle, map_style=pdk.map_styles.CARTO_ROAD),
     height=520,
 )
-st.caption(("🟢 vrai coût bas → 🔴 vrai coût élevé" if lieu is not None else "🟢 pas cher → 🔴 cher")
+st.caption(("🟢 plein pas cher → 🔴 plein cher, trajet compris" if lieu is not None else "🟢 pas cher → 🔴 cher")
            + " (comparé aux autres stations affichées). "
            "Les points entourés de noir sont le top 5"
            + (", l'anneau bleu la station la plus proche, le point bleu le lieu choisi" if lieu is not None else "")
